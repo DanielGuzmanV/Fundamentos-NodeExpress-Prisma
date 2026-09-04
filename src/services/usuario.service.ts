@@ -5,6 +5,7 @@ import { UserPayload, Users } from "../types/user.js";
 import { updateEmailSchema, updatePasswordSchema } from "../schemas/user.schema.js";
 import { ZodError } from "zod";
 import { AppError } from "../utils/AppError.js";
+import { Usuario } from "../generated/prisma/index.js";
 
 const UsuarioServices = {
 
@@ -32,21 +33,28 @@ const UsuarioServices = {
   },
 
   // Registrar un nuevo usuario:
-  registrarUsuario: async (datos: Users) => {
-    const {password_hash, nombre, apellido, email, telefono, rol} = datos;
+  registrarUsuario: async (datos: Usuario) => {
 
-    // Validar que no falten campos obligatorios
-    if(!password_hash || !nombre || !apellido || !email || !telefono) {
-      throw new AppError("Todos los datos son obligatorios.", 400);
+    // Validar los datos de entrada de zod
+    let validatedDatos: Usuario;
+    try {
+      validatedDatos = registrarUsuarioSchema.parse(datos) as Usuario;
+    } catch (error: unknown) {
+      if(error instanceof ZodError) {
+        const errorMessage = error.issues.length > 0
+          ? error.issues[0]?.message
+          : "Error desconocido en la validacion del registro";
+        throw new AppError(`Error de validacion: ${errorMessage}`, 400);
+      } else {
+        throw new AppError(`Error inesperado durante la validacion del registro`, 500);
+      }
     }
 
-    // Validar formato de email
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if(!emailRegex.test(email)) throw new AppError("Formato del email invalido.", 400);
+    const {username, password, nombre, apellido, email, telefono, rol} = validatedDatos;
 
-    // Validar telefono (minimo 7-8 digitos, solo numeros)
-    const phoneRegex = /^[0-9]{7,15}$/;
-    if (!phoneRegex.test(telefono)) throw new AppError("Formato del numero celular.", 400);
+    // Validacion si ya existe el nombre del usuario
+    const usuarioExistente = await UsuarioModel.getByUsername(username);
+    if(usuarioExistente) throw new AppError("El nombre de usuario ya existe.", 400);
 
     // Validacion si ya existe el email
     const emailExistente = await UsuarioModel.getByEmail(email);
@@ -56,21 +64,23 @@ const UsuarioServices = {
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(password_hash, saltRounds);
 
-    const datosVerificados: Omit<Users, 'id' | 'activo' | 'fecha_creacion'> = {
+    const datosVerifcados: Omit<Usuario, 'id' | 'activo' | 'fecha_creacion'> = {
+      username,
+      password: hashedPassword,
       nombre,
       apellido,
       password_hash: hashedPassword,
       email,
       telefono,
-      rol: rol || 'vendedor'
-    }
+      rol
+    } 
 
-    const resultado = await UsuarioModel.create(datosVerificados)
+    const resultado = await UsuarioModel.create(datosVerifcados)
 
     // Retornar la informacion del usuario creado
     return {
       id: resultado.id,
-      nombre: resultado.nombre, 
+      username: resultado.username, 
       rol: rol || 'vendedor'
     }
   },

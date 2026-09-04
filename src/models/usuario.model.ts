@@ -1,33 +1,39 @@
 import db from "../config/database.js";
-import { Users } from "../types/user.js";
+import prisma from "../config/prisma.js";
+import { Usuario } from "../generated/prisma/index.js";
+import { User } from "../types/user.js";
 
 export const UsuarioModel = {
 
   // Obtener todos los usuarios
-  getAll: async (): Promise<Omit<Users, 'password_hash'>[]> => {
-    const usuarios = await db<Users>('usuarios')
-      .select(
-        'id', 'nombre','apellido','email','telefono','rol','activo','fecha_creacion')
-      .where('activo', 1)
-      .orderBy('id', 'desc');
-
-    return usuarios;
+  getAll: async(): Promise<Usuario[]> => {
+    return await prisma.usuario.findMany({
+      where: {activo: 1},
+      orderBy: {id: 'desc'}
+    })
+  },
+  
+  // Crear un nuevo usuario:
+  create: async (datos: Omit<Usuario, 'id' | 'activo' | 'fecha_creacion'>): Promise<Usuario> => {
+    const {username, password, nombre, apellido, email, telefono, rol} = datos;
+    
+    return await prisma.usuario.create({
+      data: {
+        username, password, nombre, apellido, email, telefono, rol: rol || 'vendedor'
+      }
+    })
   },
 
-  // Crear un nuevo usuario:
-  create: async(datos: Omit<Users, 'id' | 'activo' | 'fecha_creacion'>): Promise<Omit<Users, 'password_hash'>> => {
-    const {nombre, apellido, email, telefono, password_hash, rol} = datos;
-    
-    const [datosUser] = await db<Users>('usuarios').insert({
-      nombre, apellido, email, telefono, password_hash, rol: rol || 'vendedor'
+  // Buscar un usuario por el username para el login
+  getByUsername: async (username: string): Promise<User | undefined> => {
+    return new Promise((resolve, reject) => {
+      const sql = "SELECT * FROM usuarios WHERE username = ? AND activo = 1";
+
+      db.get(sql, [username], (err, row) => {
+        if(err) return reject(err);
+        resolve(row as User | undefined);
+      })
     })
-
-    const nuevoUsuario = await db<Users>('usuarios')
-      .select('id', 'nombre', 'apellido', 'email', 'telefono', 'rol', 'activo', 'fecha_creacion')
-      .where('id', datosUser)
-      .first();
-
-    return nuevoUsuario!;
   },
 
   // Obtener un usuario por el ID

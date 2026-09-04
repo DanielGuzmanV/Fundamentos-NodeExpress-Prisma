@@ -1,85 +1,82 @@
-import db from '../config/database.js';
-import { Categoria } from '../types/index.js';
+import prisma from '../config/prisma.js';
+import { Categoria } from '../generated/prisma/index.js';
 
 const CategoriaModel = {
 
-  // Obtener todas las categorias
+  // Obtener todas las categorias (Usando prisma)
   getAll: async (): Promise<Categoria[]> => {
-    const filas = await db<Categoria>('categorias')
-      .select('*')
-      .where('activo', 1);
-    
-    return filas;
+    return await prisma.categoria.findMany({
+      where: { activo: 1 },
+    });
   },
 
-  // Busqueda por Id y verifica si esta activo
-  getById: async (id: number): Promise<Categoria | undefined> => {
-    const fila = await db<Categoria>('categorias')
-      .where('id', id)
-      .andWhere('activo', 1)
-      .first();
-    
-    return fila;
+  // Busqueda por Id y verifica si esta activo (Usando prisma)
+  getById: async (id: number): Promise<Categoria | null> => {
+    return await prisma.categoria.findFirst({
+      where: {
+        id: id,
+        activo: 1,
+      },
+    });
   },
-  
-  // Busqueda por Id
-  getByIdSinFiltro: async (id: number): Promise<Categoria | undefined> => {
-    const fila = await db<Categoria>('categorias')
-      .where('id', id)
-      .andWhere('activo', 0)
-      .first();
 
-    return fila;
+  // Busqueda por Id sin filtro (Usando prisma)
+  getByIdSinFiltro: async (id: number): Promise<Categoria | null> => {
+    return await prisma.categoria.findUnique({
+      where: {
+        id: id,
+        activo: 0
+      }
+    });
   },
-  
-  // Crear una categoria
-  create: async (nombre: string): Promise<void> => {
-    await db('categorias').insert({nombre});
+
+  // Crear una categoria (Usando prisma)
+  create: async (nombre: string): Promise<Categoria> => {
+    return await prisma.categoria.create({
+      data: { nombre: nombre }
+    });
   },
-  
-  // Actualizar el nombre de una categoria
-  update: async (id: number, nuevoNombre: string): Promise<void> => {
-    await db('categorias')
-    .where('id', id)
-    .update({nombre: nuevoNombre});
+
+  // Actualizar el nombre de una categoria (Usando prisma)
+  update: async (id: number, nuevoNombre: string): Promise<Categoria> => {
+    return await prisma.categoria.update({
+      where: { id: id, },
+      data: { nombre: nuevoNombre },
+    });
   },
-  
-  // Oculatar una categoria
-  deleteLogical: async (id: number): Promise<void> => {
-    await db('categorias')
-      .where('id', id)
-      .andWhere('activo', 1)
-      .update({activo: 0});
+
+  // Oculatar una categoria (Usando prisma)
+  deleteLogical: async (id: number): Promise<Categoria> => {
+    return await prisma.categoria.update({
+      where: { id: id },
+      data: { activo: 0 }
+    })
   },
-  
-  // Mostrar una categoria ocultada
-  activarCategoria: async (id: number): Promise<void> => {
-    await db('categorias')
-      .where('id', id)
-      .andWhere('activo', 0)
-      .update({activo: 1});
+
+  // Mostrar una categoria ocultada (Usando prisma)
+  activarCategoria: async (id: number): Promise<Categoria> => {
+    return await prisma.categoria.update({
+      where: { id: id},
+      data: {activo: 1}
+    });
   },
-    
-  // Borrar una categoria (Borrado fisico)
-  deleteCategoria: async (id: number): Promise<void> => {
-    await db('categoria')
-    .where('id', id)
-    .del();
+
+  // Borrar una categoria (Usando prisma)
+  deleteCategoria: async (id: number): Promise<Categoria> => {
+    return await prisma.categoria.delete({
+      where: {id: id}
+    })
   },
-  
-  // Contar el total de registros
+
+  // Contar el total de registros (Usando prisma)
   countAll: async (): Promise<number> => {
-    const resultado = await db('categorias')
-      .count('* as Total')
-      .first();
-    
-    return resultado ? Number(resultado.total) : 0;
+    return await prisma.categoria.count();
   },
 
-  // Eliminar toda la tabla de categorias
-  deleteAll: async (): Promise<void> => {
-    await db('categorias').del();
-  },
+  // Eliminar toda la tabla de categorias (Usando prisma)
+  deleteAll: async (): Promise<{count: number}> => {
+    return await prisma.categoria.deleteMany();
+  }
 }
 
 export default CategoriaModel;

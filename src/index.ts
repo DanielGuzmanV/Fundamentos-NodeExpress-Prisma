@@ -1,5 +1,7 @@
 import express, { type Request, type Response} from 'express';
 import dotenv from 'dotenv';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerSpec } from './config/swagger.js';
 dotenv.config();
 
 // Importacion de rutas:
@@ -18,6 +20,7 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
 
+
 // Uso de los middlewares
 app.use(logger);
 app.use(jsonSyntaxError);
@@ -28,6 +31,9 @@ app.use('/categorias', categoriaRoutes);
 app.use('/productos', productosRoutes);
 app.use('/auth', usuarioRoutes);
 app.use('/ventas', ventaRoutes);
+
+// --- Endpoint interactivo para la documentacion
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
 
 // ==================================================
 app.get('/', (req: Request, res: Response) => {
